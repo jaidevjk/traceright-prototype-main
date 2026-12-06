@@ -1,0 +1,15 @@
+# Dependencies / local tools
+backend/node_modules/
+backend/.seed-token.json
+backend/package-lock.json
+
+# Local clasp auth (never commit)
+.clasprc.json
+**/.clasprc.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

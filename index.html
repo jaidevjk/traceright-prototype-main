@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f2a44">
+<title>TraceRight</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="qrparse.js"></script>
+<script src="api.js"></script>
+<script src="scanner.js"></script>
+</head>
+<body>
+<header class="bar"><div class="brand"><img src="ppspl-logo.svg" alt="PPSPL" class="logo"><h1 id="title">TraceRight</h1></div>
+  <div class="who" id="who"></div>
+</header>
+
+<main>
+  <!-- Backend not connected -->
+  <section id="v-setup" class="hidden">
+    <div class="msg warn"><b>Backend not connected yet.</b><br>Deploy <span class="mono">backend/Code.gs</span> on your Poddar sheet, then put the web app <span class="mono">/exec</span> URL in <span class="mono">config.js</span>. Camera test and location QR printing still work.</div>
+    <div class="tiles">
+      <a class="tile" href="camtest.html">Camera test<small>Check scanning on this phone</small></a>
+      <a class="tile" href="samples.html">Sample codes<small>Test QR codes to scan</small></a>
+    </div>
+  </section>
+
+  <!-- Login: name, PIN and location -->
+  <section id="v-login" class="hidden">
+    <div class="card">
+      <h2>Log in</h2>
+      <label for="l-user">User</label>
+      <select id="l-user"><option value="">Loading users…</option></select>
+      <label for="l-pin">PIN</label>
+      <input id="l-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4-digit PIN">
+    </div>
+    <div class="card">
+      <h2>Where are you?</h2>
+      <p class="muted">Scan the location QR posted here, or choose below. The location stays fixed until you log out.</p>
+      <button class="sec" id="l-cam">Scan location QR</button>
+      <div id="l-reader" class="reader" style="margin-top:8px"></div>
+      <label for="l-fty">Factory</label>
+      <select id="l-fty"></select>
+      <label for="l-where">Machine or storage location</label>
+      <select id="l-where"></select>
+    </div>
+    <button id="l-go">Log in</button>
+    <div id="l-msg"></div>
+    <p class="muted">Poddar Pipes TraceRight · Phase 1 (Primary Pack, Transfer, Receive, Lookup).</p>
+  </section>
+
+  <!-- Home -->
+  <section id="v-home" class="hidden">
+    <div class="msg info" id="home-loc"></div>
+    <div class="tiles">
+      <button class="tile" data-go="lookup" data-phase="1">Package / Pipe lookup<small>Scan any code to see its history</small></button>
+      <button class="tile" data-go="pack" data-at="M" data-phase="1">Primary Pack<small>Close a pipe bundle, fittings box or Agri pipe</small></button>
+      <button class="tile" data-go="move" data-arg="transfer" data-at="S" data-phase="1">Transfer<small>Move packages from here to another location</small></button>
+      <button class="tile" data-go="rcv" data-at="S" data-phase="1">Receive Transfer<small>Scan in packages arriving here</small></button>
+      <button class="tile" data-go="move" data-arg="sales" data-at="S" data-phase="2">Sales<small>Load packages here for a customer</small></button>
+      <button class="tile" data-go="ret" data-at="S" data-lvl="2" data-phase="2">Returns<small>Receive a sold package back</small></button>
+      <button class="tile" data-go="unp" data-at="S" data-lvl="2" data-phase="2">Unpack<small>Open a package; pipes become loose</small></button>
+      <button class="tile" data-go="rep" data-at="S" data-phase="2">Repack<small>New package from loose stock</small></button>
+      <button class="tile" data-go="loc" data-at="S" data-lvl="3" data-phase="2">Location Correction<small>Package found here but recorded elsewhere</small></button>
+      <button class="tile" data-go="inbox" data-min="2" data-phase="1">Approvals inbox<small id="inbox-count">Requests waiting for you</small></button>
+      <button class="tile" data-go="myreq" data-phase="1">My requests<small>Approvals you asked for</small></button>
+      <button class="tile" data-go="dash" data-phase="2">Dashboard<small>Stock, production and sales</small></button>
+      <a class="tile" href="labels.html" data-phase="2">Print demo labels<small>Today's QR sheets (A4)</small></a>
+      <a class="tile" href="locqr.html" data-phase="1">Print location QRs<small>Machines and storage locations</small></a>
+      <a class="tile" href="camtest.html" data-phase="1">Camera test<small>Scan and decode only</small></a>
+    </div>
+    <p class="muted" id="home-info"></p>
+  </section>
+
+  <!-- Lookup -->
+  <section id="v-lookup" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="k-cam">Start camera</button>
+    </div>
+    <div id="k-reader" class="reader"></div>
+    <div class="manual"><input id="k-manual" class="mono" placeholder="or type / paste a code"><button id="k-manual-go">Look up</button></div>
+    <div id="k-out"></div>
+  </section>
+
+  <!-- Primary Pack -->
+  <section id="v-pack" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="p-cam">Start camera</button>
+    </div>
+    <div id="p-reader" class="reader"></div>
+    <div class="manual"><input id="p-manual" class="mono" placeholder="or type / paste a code"><button id="p-manual-go">Add</button></div>
+    <div class="card" id="p-state"></div>
+    <div id="p-msg"></div>
+    <div class="row">
+      <button class="danger" id="p-undo">Undo last</button>
+      <button class="sec" id="p-cancel">Cancel</button>
+    </div>
+    <div style="height:10px"></div>
+    <button class="ok" id="p-close" disabled>Close package</button>
+  </section>
+
+  <!-- Transfer / Sales session -->
+  <section id="v-move" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="mv-cam">Start camera</button>
+    </div>
+    <div class="card" id="mv-fields"></div>
+    <div id="mv-reader" class="reader"></div>
+    <div class="manual"><input id="mv-manual" class="mono" placeholder="or type / paste a package code"><button id="mv-manual-go">Add</button></div>
+    <div id="mv-msg"></div>
+    <div class="card" id="mv-list"></div>
+    <div class="row">
+      <button class="danger" id="mv-undo">Undo last</button>
+      <button class="sec" id="mv-cancel">Cancel</button>
+    </div>
+    <div style="height:10px"></div>
+    <button class="ok" id="mv-save" disabled>Loading complete</button>
+  </section>
+
+  <!-- Receive Transfer -->
+  <section id="v-rcv" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="rc-cam">Start camera</button>
+    </div>
+    <div class="card here"></div>
+    <div id="rc-notes"></div>
+    <div id="rc-reader" class="reader"></div>
+    <div class="manual"><input id="rc-manual" class="mono" placeholder="or type / paste a package code"><button id="rc-manual-go">Add</button></div>
+    <div id="rc-msg"></div>
+    <div class="card" id="rc-list"></div>
+    <div class="row">
+      <button class="danger" id="rc-undo">Undo last</button>
+      <button class="sec" id="rc-refresh">Refresh list</button>
+    </div>
+    <div style="height:10px"></div>
+    <button class="ok" id="rc-save" disabled>Complete receipt</button>
+    <div id="rc-out" style="margin-top:16px"></div>
+  </section>
+
+  <!-- Returns -->
+  <section id="v-ret" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="rt-cam">Start camera</button>
+    </div>
+    <div class="card here"></div>
+    <div id="rt-reader" class="reader"></div>
+    <div class="manual"><input id="rt-manual" class="mono" placeholder="or type / paste a package code"><button id="rt-manual-go">Find</button></div>
+    <div id="rt-msg"></div>
+    <div id="rt-form" class="card hidden"></div>
+  </section>
+
+  <!-- Unpack -->
+  <section id="v-unp" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="up-cam">Start camera</button>
+    </div>
+    <div class="card here"></div>
+    <div id="up-reader" class="reader"></div>
+    <div class="manual"><input id="up-manual" class="mono" placeholder="or type / paste a package code"><button id="up-manual-go">Find</button></div>
+    <div id="up-msg"></div>
+    <div id="up-form" class="card hidden"></div>
+  </section>
+
+  <!-- Repack -->
+  <section id="v-rep" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="rp-cam">Start camera</button>
+    </div>
+    <div class="card here"></div>
+    <div id="rp-reader" class="reader"></div>
+    <div class="manual"><input id="rp-manual" class="mono" placeholder="or type / paste a code"><button id="rp-manual-go">Add</button></div>
+    <div class="card" id="rp-state"></div>
+    <div id="rp-msg"></div>
+    <div class="row">
+      <button class="danger" id="rp-undo">Undo last</button>
+      <button class="sec" id="rp-cancel">Cancel</button>
+    </div>
+    <div style="height:10px"></div>
+    <button class="ok" id="rp-close" disabled>Close repacked package</button>
+  </section>
+
+  <!-- Location Correction -->
+  <section id="v-loc" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="lc-cam">Start camera</button>
+    </div>
+    <div class="card here"></div>
+    <div id="lc-reader" class="reader"></div>
+    <div class="manual"><input id="lc-manual" class="mono" placeholder="or type / paste a package code"><button id="lc-manual-go">Find</button></div>
+    <div id="lc-msg"></div>
+    <div id="lc-form" class="card hidden"></div>
+  </section>
+
+  <!-- Approvals inbox -->
+  <section id="v-inbox" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="ib-refresh">Refresh</button>
+    </div>
+    <div id="ib-msg"></div>
+    <div id="ib-out"></div>
+  </section>
+
+  <!-- My requests -->
+  <section id="v-myreq" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="mr-refresh">Refresh</button>
+    </div>
+    <div id="mr-msg"></div>
+    <div id="mr-out"></div>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="v-dash" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="sec" data-go="home">← Home</button>
+      <button id="db-refresh">Refresh</button>
+    </div>
+    <div id="db-out"></div>
+  </section>
+
+  <!-- Generic result -->
+  <section id="v-result" class="hidden">
+    <div id="rs-out"></div>
+    <div class="row">
+      <button id="rs-again">Start another</button>
+      <button class="sec" data-go="home">Home</button>
+    </div>
+  </section>
+
+  <!-- Pack result -->
+  <section id="v-done" class="hidden">
+    <div id="d-out"></div>
+    <div class="row">
+      <button id="d-next">Next package</button>
+      <button class="sec" data-go="home">Home</button>
+    </div>
+  </section>
+</main>
+
+<!-- Authorisation dialog (on-device approval, remote request, or reason only) -->
+<div id="auth" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="au-title">
+  <div class="box">
+    <h2 id="au-title">Authorisation needed</h2>
+    <div id="au-why"></div>
+    <label for="au-reason">Reason (required)</label>
+    <textarea id="au-reason" rows="2" placeholder="Why is this needed?"></textarea>
+    <div id="au-appr">
+      <div class="card" style="margin-top:12px">
+        <h2 id="au-dev-h">Approver on this phone</h2>
+        <label for="au-usr">Approver</label>
+        <select id="au-usr"></select>
+        <label for="au-pin">Approver PIN</label>
+        <input id="au-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+        <div style="height:10px"></div>
+        <button id="au-dev">Level 2 Authorisation</button>
+      </div>
+      <button class="sec" id="au-remote">Send for approval (Inbox)</button>
+    </div>
+    <button class="ok hidden" id="au-ok">Confirm and save</button>
+    <div id="au-msg"></div>
+    <div style="height:8px"></div>
+    <button class="sec" id="au-cancel">Cancel</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="modules.js"></script>
+</body>
+</html>

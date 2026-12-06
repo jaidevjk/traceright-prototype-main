@@ -1,0 +1,12 @@
+{
+  "name": "traceright-backend-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node seed-local.mjs"
+  },
+  "dependencies": {
+    "googleapis": "^144.0.0",
+    "open": "^10.1.0"
+  }
+}

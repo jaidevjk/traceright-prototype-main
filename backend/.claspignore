@@ -1,0 +1,8 @@
+node_modules/**
+package.json
+package-lock.json
+.gitignore
+DEPLOY.md
+seed-local.mjs
+.seed-token.json
+**/*.md
