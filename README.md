@@ -1,33 +1,40 @@
-# TraceRight — Poddar Pipes (Phase 1)
+# TraceRight — Poddar Pipes (Phase 2)
 
-QR code traceability for CPVC pipes, fittings boxes and Agri pipes.
+QR code traceability for CPVC pipes, fittings boxes and Agri pipes, aligned with the TraceRight handbook v2.
 
-**Phase 1 modules:** Login · Lookup · Primary Pack · Transfer · Receive Transfer · Approvals helpers
+**Live app (GitHub Pages):** https://jaidevjk.github.io/traceright-prototype-main/
+
+**Phase 2 modules (handbook):** Login · Lookup · Primary Pack · Transfer · Receive Transfer · Sales · Returns · Unpack · Repack · Location Correction · Approvals · Dashboard · Labels · Location QRs · Lost in Transit (nightly sweep on the backend)
 
 | Path | Purpose |
 |---|---|
 | `index.html`, `app.js` | App shell: login with location, lookup, primary pack, authorisation |
-| `modules.js` | Transfer, Receive Transfer (+ Phase-2 modules kept but hidden) |
+| `modules.js` | Transfer, Receive, Sales, Returns, Unpack, Repack, Location Correction, Inbox, Dashboard |
 | `locqr.html` | Print location QR codes |
-| `labels.html` | Demo QR sheets (Phase 2 tile; file kept) |
+| `labels.html` | Demo QR sheets (P1/B1/F1/A1/R1) on A4 |
 | `qrparse.js`, `api.js`, `scanner.js`, `config.js`, `styles.css` | Shared code |
 | `backend/Code.gs` | Apps Script API (bound to **destination** sheet) |
 | `backend/Seed.gs` | One-time **read-only** copy from colleague source sheet |
 | `backend/DEPLOY.md` | Seed + deploy steps |
+| `.github/workflows/pages.yml` | Publish site to GitHub Pages |
 
 ## Sheets
 
 - Destination DB (writable): `1-8IsJEiqic7Ru5f2OPWHUTi6xUpZcJa8Saqyg9-sipE`
 - Source (seed only, never write): `16xXpgZybYOijfmOCCjbF-inQQyziryx1XGNzEWbSUF8`
 
-See `backend/DEPLOY.md` for seed + web-app deployment. After deploy, set `API_URL` in `config.js`.
+`TR_CONFIG.PHASE` in `config.js` is `2` (all handbook UI tiles). Set to `1` to hide Phase-2-only tiles again.
 
-## Local phone testing
-
-Serve this folder over HTTPS (or localhost) so the camera works, e.g.:
+## Local testing
 
 ```bash
 npx --yes serve -l 5173 .
 ```
 
-Open the URL on the phone (same Wi‑Fi) or use a tunnel. Phase is controlled by `TR_CONFIG.PHASE` in `config.js` (set to `1`).
+Open `http://localhost:5173` (camera needs localhost or HTTPS).
+
+## Later roadmap
+
+- Phase 3: harden (remove seed admin actions, ops runbook)
+- Phase 4: PostgreSQL on AWS behind the same API actions
+- Phase 5: Android client

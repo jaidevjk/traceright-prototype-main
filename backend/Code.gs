@@ -23,7 +23,7 @@
 
 var SHEET_ID = '1-8IsJEiqic7Ru5f2OPWHUTi6xUpZcJa8Saqyg9-sipE';
 var TZ = 'Asia/Kolkata';
-var VERSION = '0.4.0';
+var VERSION = '0.4.0-ppspl-p2';
 var TOKEN_HOURS = 12;
 var PIN_TRIES = 5, PIN_LOCK_MIN = 15;
 
