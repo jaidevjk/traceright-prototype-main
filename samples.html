@@ -13,40 +13,89 @@
   header .logo{height:24px;width:auto;display:block}
   header a{color:#9fc3ec;font-size:14px;text-decoration:none}
   p{padding:0 16px;color:#4a5664;font-size:14px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;padding:16px}
+  h2{margin:18px 16px 0;font-size:16px;color:#0f2a44}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:16px}
   .card{border:1px solid #dfe3e8;border-radius:12px;padding:14px;text-align:center}
   .card b{display:block;margin-bottom:8px}
   .card .qr img{width:170px;height:170px;image-rendering:pixelated}
   .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;margin-top:6px;word-break:break-all}
+  .split{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:#5b6775;margin-top:2px;word-break:break-all}
   .note{font-size:12px;color:#5b6775;margin-top:4px}
-  @media print{header,p{display:none}}
+  .exp{display:inline-block;font-size:11px;border-radius:10px;padding:2px 8px;margin-top:6px}
+  .exp.ok{background:#e3f4e8;color:#1c6b36}.exp.bad{background:#fdeaea;color:#9b1c1c}.exp.warn{background:#fff3d6;color:#7a5600}
+  @media print{header,p,h2.noprint{display:none}}
 </style>
 </head>
 <body>
 <header><div class="brand"><img src="ppspl-logo.svg" alt="PPSPL" class="logo"><h1>Sample QR codes</h1></div><a href="index.html">Home</a></header>
-<p>Show this page on a laptop or print it, then scan each code with <b>camtest.html</b> on the phone. The last card is deliberately invalid to test the red warning. These are test codes only; real demo labels will come from the label pages.</p>
-<div class="grid" id="grid"></div>
+<p>Show this page on a laptop (or print it) and scan each code with <b>camtest.html</b> on the phone. Every code below follows the <b>QR Code Reference (effective 16-Nov-2026)</b> and <b>TraceRight Handbook v2</b>. These are format samples only: to save real packages use <a href="labels.html">Print demo labels</a>, which reserves unique serial numbers.</p>
+<div id="sections"></div>
 <script>
 (function () {
   var d = new Date(), yy = String(d.getFullYear()).slice(2),
-      mm = ('0' + (d.getMonth() + 1)).slice(-2), dd = ('0' + d.getDate()).slice(-2),
-      ymd = yy + mm + dd;
-  var samples = [
-    ['Pipe QR-24', ymd + '1' + '01' + '00000001' + '1' + '00001' + '0', 'Machine 01, side 1 = Right, serial 00001'],
-    ['Pipe QR-24 (one-sided machine)', ymd + '1' + '02' + '00000003' + '2' + '00001' + '0', 'Machine 02, side 2 = one side, serial 00001'],
-    ['Pipe Bundle QR-24', ymd + '1' + '01' + '00000001' + '0001' + '06' + '1', 'Check 1 = Pipe Bundle, qty 06'],
-    ['Bundle QR-15', 'T2026' + '0000000001', 'Pre-printed roll label'],
-    ['Fittings Box QR-24', ymd + '1' + '10' + '00000021' + '0001' + '25' + '2', 'Check 2 = Fittings Box, qty 25'],
-    ['Agri Pipe QR-24', ymd + '1' + '20' + '00000031' + '0001' + '01' + '3', 'Check 3 = Agri, qty 01'],
-    ['Invalid test', 'HELLO-TRACERIGHT', 'Should show a red warning']
+      ymd = yy + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+
+  // [title, code, note, expectation, class]
+  var sections = [
+    { h: '2. Format reference: QR Code Reference PDF (16-Nov-2026), exactly as printed there',
+      n: 'Date 16-Nov-2026, Factory 1 (Kolar), machine 04, ERP part 50012345. They read correctly (green). Primary Pack will not save them in this prototype because part 50012345 is not in SKU_Master and the date is before today.',
+      items: [
+        ['Pipe, Right side (Example 1-3)', '261116' + '1' + '04' + '50012345' + '1' + '00325' + '0', 'Serial 00325, side 1 = Right, check 0 = Pipe', 'Reads OK', 'ok'],
+        ['Pipe, Left side (Example 4)', '261116' + '1' + '04' + '50012345' + '0' + '00325' + '0', 'Same serial 00325 but side 0 = Left', 'Reads OK', 'ok'],
+        ['Bundle, produced (Example 4)', '261116' + '1' + '04' + '50012345' + '0521' + '50' + '1', 'Running serial 0521, quantity 50, check 1', 'Reads OK', 'ok'],
+        ['Repacked bundle, Location 02', '261116' + '0' + '02' + '50012345' + '0001' + '50' + '1', 'Factory 0 = not produced; packed at location 02; serial 0001', 'Reads OK (Repack label)', 'ok'],
+        ['Repacked bundle, Location 01', '261116' + '0' + '01' + '50012345' + '0001' + '50' + '1', 'Factory 0; packed at location 01; serial 0001', 'Reads OK (Repack label)', 'ok']
+      ] },
+    { h: '3. Format reference: Handbook v2 examples (29-Nov-2026), ERP part 00000001',
+      n: 'Chapter 2 of the handbook. Part 00000001 is SKU0001 in the demo SKU master.',
+      items: [
+        ['Pipe QR-24 (2.1)', '261129' + '1' + '01' + '00000001' + '0' + '00001' + '0', 'First Left pipe on MAC-1-01', 'Reads OK', 'ok'],
+        ['Package QR-24 (2.2)', '261129' + '1' + '01' + '00000001' + '0001' + '06' + '1', 'First Pipe Bundle of 6 on MAC-1-01', 'Reads OK', 'ok'],
+        ['Repack label (2.5)', '261129' + '0' + '03' + '00000001' + '0001' + '06' + '1', 'Repack at location 03 = Plant FG Warehouse', 'Reads OK (Repack label)', 'ok'],
+        ['QR-15 roll label (2.4)', 'T2026' + '0000000001', 'Letter + year + 10-digit running serial', 'Reads OK', 'ok']
+      ] },
+    { h: '1. TEST CODES for your SKU master, today\'s date (' + ymd + ')',
+      n: 'Built from the SKU_Master / MAC_Master in your Google Sheet. Serials start at 9001 / 90001 so they can never clash with the labels from Print demo labels. For a full end-to-end test (save, transfer, receive...) use the Complete test kit on the Print demo labels page.',
+      items: [
+        ['Pipe, two-sided machine', ymd + '1' + '01' + '00000001' + '1' + '90001' + '0', 'MAC-1-01, side 1 = Right, SKU0001', 'Reads OK', 'ok'],
+        ['Pipe, one-sided machine', ymd + '1' + '02' + '00000003' + '2' + '90001' + '0', 'MAC-1-02, side 2 = one side, SKU0003', 'Reads OK', 'ok'],
+        ['Pipe Bundle (6 pipes)', ymd + '1' + '01' + '00000001' + '9001' + '06' + '1', 'SKU0001, check 1 = Pipe Bundle', 'Reads OK', 'ok'],
+        ['Fittings Box (50)', ymd + '1' + '10' + '00000021' + '9001' + '50' + '2', 'MAC-1-10, SKU0021 Elbow box of 50, check 2', 'Reads OK', 'ok'],
+        ['Agri Pipe', ymd + '1' + '20' + '00000031' + '9001' + '01' + '3', 'MAC-1-20, SKU0031, quantity 01, check 3', 'Reads OK', 'ok'],
+        ['Bundle QR-15', 'T2026' + '0000090001', 'Pre-printed roll label', 'Reads OK', 'ok']
+      ] },
+    { h: '4. Codes that must be refused (red)',
+      n: 'Each breaks one rule of the coding scheme.',
+      items: [
+        ['23 digits (one missing)', '26111610450012345100325', 'Wrong length', 'Red: not a TraceRight QR', 'bad'],
+        ['Impossible date', '261332' + '1' + '04' + '50012345' + '1' + '00325' + '0', 'Month 13, day 32', 'Red: invalid date', 'bad'],
+        ['Pipe with factory 0', '261116' + '0' + '04' + '50012345' + '1' + '00325' + '0', 'A pipe must come from a factory (digit 7 = 1-9)', 'Red', 'bad'],
+        ['Bad side digit', '261116' + '1' + '04' + '50012345' + '3' + '00325' + '0', 'Digit 18 must be 0, 1 or 2', 'Red', 'bad'],
+        ['Unknown type digit', '261116' + '1' + '04' + '50012345' + '0521' + '50' + '4', 'Digit 24 must be 0, 1, 2 or 3', 'Red', 'bad'],
+        ['Agri with quantity 02', ymd + '1' + '20' + '00000031' + '0001' + '02' + '3', 'Agri pipe quantity must be 01', 'Red', 'bad'],
+        ['QR-15 with year 2025', 'T2025' + '0000000001', 'Year must be 2026 or later', 'Red', 'bad'],
+        ['Not a TraceRight code', 'HELLO-TRACERIGHT', '', 'Red: not a TraceRight QR', 'bad']
+      ] }
   ];
-  var grid = document.getElementById('grid');
-  samples.forEach(function (s) {
-    var qr = qrcode(0, 'M'); qr.addData(s[1]); qr.make();
-    var el = document.createElement('div'); el.className = 'card';
-    el.innerHTML = '<b>' + s[0] + '</b><div class="qr">' + qr.createImgTag(6, 8) + '</div>' +
-      '<div class="code">' + s[1] + '</div><div class="note">' + s[2] + '</div>';
-    grid.appendChild(el);
+
+  sections.unshift(sections.splice(2, 1)[0]);   // our own test codes first
+  var root = document.getElementById('sections');
+  sections.forEach(function (s) {
+    var h = document.createElement('h2'); h.innerHTML = s.h; root.appendChild(h);
+    var pp = document.createElement('p'); pp.innerHTML = s.n; root.appendChild(pp);
+    var grid = document.createElement('div'); grid.className = 'grid'; root.appendChild(grid);
+    s.items.forEach(function (it) {
+      var qr = qrcode(0, 'M'); qr.addData(it[1]); qr.make();
+      var c = it[1], pretty = c;
+      if (/^\d{24}$/.test(c)) pretty = (c[23] === '0')
+        ? c.slice(0, 6) + ' ' + c[6] + ' ' + c.slice(7, 9) + ' ' + c.slice(9, 17) + ' ' + c[17] + ' ' + c.slice(18, 23) + ' ' + c[23]
+        : c.slice(0, 6) + ' ' + c[6] + ' ' + c.slice(7, 9) + ' ' + c.slice(9, 17) + ' ' + c.slice(17, 21) + ' ' + c.slice(21, 23) + ' ' + c[23];
+      var el = document.createElement('div'); el.className = 'card';
+      el.innerHTML = '<b>' + it[0] + '</b><div class="qr">' + qr.createImgTag(6, 8) + '</div>' +
+        '<div class="code">' + c + '</div>' + (pretty !== c ? '<div class="split">' + pretty + '</div>' : '') +
+        '<div class="note">' + it[2] + '</div><span class="exp ' + it[4] + '">' + it[3] + '</span>';
+      grid.appendChild(el);
+    });
   });
 })();
 </script>
