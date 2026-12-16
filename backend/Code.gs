@@ -136,6 +136,7 @@ function setup() {
     var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'nightlySweep'; });
     if (!has) ScriptApp.newTrigger('nightlySweep').timeBased().atHour(0).nearMinute(5).everyDays(1).inTimezone(TZ).create();
   }
+  fixTextFormats_();
   var need = ['SKU_Master','MAC_Master','WHS_Master','CST_Master','USR_Master','PIP_Identity','PIP_Membership','BUN_Package','BUN_Event','QR_Labels','AUTH_Requests','TRF_Header','TRF_Line','CONFIG'];
   var missing = need.filter(function (n) { return !ss.getSheetByName(n); });
   secret_();
@@ -453,7 +454,7 @@ function apiMasters_() {
   return {
     ok: true,
     users: users,
-    skus: readTable_('SKU_Master').filter(isActive_('SKU_Active')),
+    skus: skuRows_().filter(isActive_('SKU_Active')),
     machines: readTable_('MAC_Master').filter(isActive_('MAC_Active')),
     warehouses: readTable_('WHS_Master').filter(isActive_('WHS_Active')),
     customers: readTable_('CST_Master').filter(isActive_('CST_Active')).map(function (c) {
@@ -527,7 +528,7 @@ function apiLookup_(req) {
     if (lab) out.label = lab.obj;
   }
   var skuCode = (out.package && out.package.SKU_Code) || (out.pipe && out.pipe.SKU_Code) || '';
-  var skus = readTable_('SKU_Master');
+  var skus = skuRows_();
   out.sku = skus.filter(function (s) { return skuCode ? s.SKU_Code === skuCode : s.ERP_Part === p.erpPart; })[0] || null;
   return out;
 }
@@ -650,7 +651,7 @@ function apiReserveLabels_(req, ctx) {
 
   return withLock_(function () {
     var skus = {};
-    readTable_('SKU_Master').forEach(function (s) { skus[s.SKU_Code] = s; });
+    skuRows_().forEach(function (s) { skus[s.SKU_Code] = s; });
     var fty = String(config_('FTY_Code') || '1');
     var ymd = today_('yyMMdd');
     var bundleQty = Number(config_('Pipe_Bundle_Qty')) || 6;
@@ -1211,7 +1212,7 @@ function apiLocationCorrect_(req, ctx) {
 function reserveRepackLabels_(req, user) {
   var at = whsByCode_(req.at);
   if (!at) return { ok: false, error: 'Choose a location' };
-  var s = readTable_('SKU_Master').filter(function (x) { return x.SKU_Code === req.sku; })[0];
+  var s = skuRows_().filter(function (x) { return x.SKU_Code === req.sku; })[0];
   if (!s) return { ok: false, error: 'Choose an SKU' };
   var n = Math.max(1, Math.min(10, Number(req.rows) || 5));
   var chk = String(s.PKG_Check);
@@ -1238,7 +1239,7 @@ function reserveRepackLabels_(req, user) {
 /** Simple dashboard figures. Location Corrected is listed separately and never counted as a transfer. */
 function apiDashboard_() {
   var pk = readTable_('BUN_Package'), ev = readTable_('BUN_Event'), mem = readTable_('PIP_Membership');
-  var skuName = {}; readTable_('SKU_Master').forEach(function (s) { skuName[s.SKU_Code] = s.SKU_Description; });
+  var skuName = {}; skuRows_().forEach(function (s) { skuName[s.SKU_Code] = s.SKU_Description; });
   var placeName = {};
   readTable_('WHS_Master').forEach(function (w) { placeName[w.WHS_Code] = w.WHS_Name; });
   readTable_('CST_Master').forEach(function (c) { placeName[c.CST_Code] = c.CST_Name; });
@@ -1518,9 +1519,37 @@ function verifyToken_(token) {
 
 // ---------------------------------------------------------------- misc
 
+/** ERP part numbers are always 8 digits on a label. Google Sheets turns 00000001 into 1, so we pad when reading. */
+function erp8_(v) { return pad_(String(v == null ? '' : v).replace(/\D/g, ''), 8); }
+function skuRows_() {
+  return readTable_('SKU_Master').map(function (s) { s.ERP_Part = erp8_(s.ERP_Part); return s; });
+}
+/**
+ * Repairs what Google Sheets does to numbers that start with zero (run by setup, safe to repeat):
+ * SKU_Master.ERP_Part becomes plain text 00000001..., and the code columns of the transaction
+ * tabs are formatted as plain text so 24-digit QR codes are never turned into numbers.
+ */
+function fixTextFormats_() {
+  var ss = ss_(), sh = ss.getSheetByName('SKU_Master');
+  if (sh && sh.getLastRow() > 1) {
+    var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0], c = h.indexOf('ERP_Part') + 1;
+    if (c) {
+      var rng = sh.getRange(2, c, sh.getLastRow() - 1, 1);
+      var vals = rng.getDisplayValues().map(function (r) { return [r[0] === '' ? '' : erp8_(r[0])]; });
+      rng.setNumberFormat('@').setValues(vals);
+    }
+  }
+  var textCols = { PIP_Identity: [1, 4, 5, 7, 8], PIP_Membership: [2, 3], BUN_Package: [1, 2, 7, 11, 14, 15], BUN_Event: [3, 5, 6], QR_Labels: [1] };
+  Object.keys(textCols).forEach(function (n) {
+    var t = ss.getSheetByName(n);
+    if (!t) return;
+    var rows = Math.max(t.getMaxRows() - 1, 1);
+    textCols[n].forEach(function (col) { t.getRange(2, col, rows, 1).setNumberFormat('@'); });
+  });
+}
 function skuByPart_() {
   var m = {};
-  readTable_('SKU_Master').forEach(function (s) { m[s.ERP_Part] = s; });
+  skuRows_().forEach(function (s) { m[s.ERP_Part] = s; });
   return m;
 }
 function parseLocal_(s) {   // 'yyyy-MM-dd HH:mm:ss' in IST -> ms

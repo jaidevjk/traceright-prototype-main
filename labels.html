@@ -43,6 +43,7 @@
   <div class="card">
     <h2>Generate today's labels</h2>
     <p class="muted">Each set reserves new serial numbers for today and records every label in the QR_Labels tab. Use <b>Print</b> (Ctrl/Cmd+P) on a desktop browser, paper A4, scale 100%, margins none.</p>
+    <button id="kit-go" style="width:100%;font-size:16px;margin-bottom:10px">Complete test kit (every scenario)<br><small>Pipes + bundles, Fittings, Agri, and Repack labels for WH001 &mdash; 6 A4 pages</small></button>
     <div class="sets">
       <button data-kind="pipes">Pipes + bundles<br><small>P1 (60 pipes) + B1 (10 bundles)</small></button>
       <button data-kind="fittings">Fittings<br><small>F1 (5 boxes)</small></button>
@@ -66,6 +67,25 @@
       <button class="sec" id="reshow" disabled>Show last set again</button>
     </div>
   </div>
+  <div class="card">
+    <h2>Which label tests which scenario</h2>
+    <p class="muted">Use the <b>Complete test kit</b>. You can test on screen: show the page on a laptop and scan with the phone. Log in as the user/location shown.</p>
+    <table class="grid2" style="width:100%;font-size:13px;border-collapse:collapse">
+      <tr><th align="left">Scenario</th><th align="left">Log in as</th><th align="left">Scan this</th></tr>
+      <tr><td>Primary Pack &ndash; pipe bundle</td><td>USR001 at MAC-1-01</td><td>Page 1: the 6 pipes of one row (bundles 1&ndash;4 are machine 01), then that row's QR-24, then its QR-15 (Page 2)</td></tr>
+      <tr><td>Primary Pack &ndash; one-sided machine</td><td>USR001 at MAC-1-02</td><td>Page 1: bundles 5&ndash;10 (machine 02)</td></tr>
+      <tr><td>Wrong machine (needs approval)</td><td>USR001 at MAC-1-01</td><td>Scan a machine 02 bundle: asks a Supervisor to approve</td></tr>
+      <tr><td>Fittings box</td><td>USR001 at MAC-1-10</td><td>F1 sheet: QR-24 (QR-15 optional)</td></tr>
+      <tr><td>Agri pipe</td><td>USR001 at MAC-1-20</td><td>A1 sheet: QR-24 (QR-15 optional)</td></tr>
+      <tr><td>Duplicate / already used</td><td>any</td><td>Scan a closed package label a second time: rejected</td></tr>
+      <tr><td>Mixed SKU in one bundle</td><td>USR001 at MAC-1-01</td><td>Scan pipe of bundle 1, then a pipe of bundle 3: rejected</td></tr>
+      <tr><td>Transfer, Receive, Lost in Transit</td><td>USR001 at WIP01, then at WH001</td><td>Any closed package: Transfer WIP01 &rarr; WH001, then Receive. Skip the receive to test Lost in Transit</td></tr>
+      <tr><td>Sales / Returns</td><td>USR003 at WH001</td><td>Any received package</td></tr>
+      <tr><td>Unpack / Repack</td><td>USR003 at WH001</td><td>Unpack a pipe bundle, then Repack with an R1 page label (same SKU) + the loose pipes</td></tr>
+      <tr><td>Location Correction</td><td>USR004 at WH002</td><td>A package recorded at another location</td></tr>
+      <tr><td>Invalid code</td><td>any</td><td><a href="samples.html">Sample page</a> last card</td></tr>
+    </table>
+  </div>
 </div>
 <div id="sheets"></div>
 
@@ -86,7 +106,7 @@
     return '<h3>' + name + '<span>' + esc(set.date) + ' · batch ' + esc(set.batch) + ' · printed by ' + esc(set.printedBy) + '</span></h3>';
   }
 
-  function render(set) {
+  function renderOne(set) {
     var html = '';
     if (set.kind === 'pipes') {
       html += '<div class="sheet">' + header('P1 · Pipes (6 per bundle; row n = bundle n)', set) +
@@ -105,9 +125,13 @@
       html += pairSheet('A1 · Agri pipes (printed on the pipe; quantity 01; QR-15 optional)', set, 3, 44);
     } else {
       var n = Math.max(set.rows.length, 5);
-      html += pairSheet('R1 · Repack labels · ' + esc(set.location), set, n, n > 5 ? 21 : 34);
+      html += pairSheet('R1 · Repack labels · ' + esc(set.location) + ' · ' + esc(set.rows[0] ? set.rows[0].sku : ''), set, n, n > 5 ? 21 : 34);
     }
-    $('sheets').innerHTML = html;
+    return html;
+  }
+  function render(sets) {
+    if (!Array.isArray(sets)) sets = [sets];
+    $('sheets').innerHTML = sets.map(renderOne).join('');
     $('print').disabled = false;
   }
 
@@ -175,9 +199,38 @@
       render(r);
     }).catch(function (e) { $('r-go').disabled = false; $('msg').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>'; });
   };
+  // Complete test kit: pipes+bundles, fittings, agri and two repack sets, one after the other.
+  $('kit-go').onclick = function () {
+    if (!TRApi.user()) { $('need-login').classList.remove('hidden'); return; }
+    if (!confirm('Reserve new serial numbers for the COMPLETE test kit (pipes, bundles, fittings, agri, repack)? This makes 6 A4 pages.')) return;
+    var steps = [
+      { kind: 'pipes' }, { kind: 'fittings' }, { kind: 'agri' },
+      { kind: 'repack', at: 'WH001', sku: 'SKU0001', rows: 5, qty: 6 },
+      { kind: 'repack', at: 'WH001', sku: 'SKU0021', rows: 5, qty: 25 }
+    ];
+    var sets = [], all = document.querySelectorAll('[data-kind],#r-go,#kit-go');
+    all.forEach(function (x) { x.disabled = true; });
+    (function next(i) {
+      if (i >= steps.length) {
+        all.forEach(function (x) { x.disabled = false; });
+        try { localStorage.setItem(LAST, JSON.stringify(sets)); } catch (e) {}
+        $('reshow').disabled = false;
+        $('msg').innerHTML = '<div class="msg ok">Test kit ready: ' + sets.length + ' sets. Check the preview, then Print (A4, 100%, no margins).</div>';
+        return render(sets);
+      }
+      $('msg').innerHTML = '<div class="msg info">Reserving serial numbers (' + (i + 1) + ' of ' + steps.length + ')…</div>';
+      TRApi.call('reserveLabels', steps[i], 60000).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'Could not reserve labels');
+        sets.push(r); next(i + 1);
+      }).catch(function (e) {
+        all.forEach(function (x) { x.disabled = false; });
+        $('msg').innerHTML = '<div class="msg bad">' + esc(e.message) + (sets.length ? '<br>' + sets.length + ' set(s) were already reserved before the failure; fix the problem and generate the kit again.' : '') + '</div>';
+      });
+    })(0);
+  };
   $('print').onclick = function () { window.print(); };
   $('reshow').onclick = function () {
-    try { var r = JSON.parse(localStorage.getItem(LAST)); if (r) { render(r); $('msg').innerHTML = '<div class="msg info">Showing batch ' + esc(r.batch) + ' again (no new serials reserved).</div>'; } } catch (e) {}
+    try { var r = JSON.parse(localStorage.getItem(LAST)); if (r) { render(r); $('msg').innerHTML = '<div class="msg info">Showing ' + (Array.isArray(r) ? 'the last test kit' : 'batch ' + esc(r.batch)) + ' again (no new serials reserved).</div>'; } } catch (e) {}
   };
 })();
 </script>
