@@ -28,10 +28,21 @@
   .pair img{image-rendering:pixelated;flex:none}
   .pair .code{font-size:8pt}
   .rowlbl{font-size:7pt;color:#333}
+  .print-dock{max-width:210mm;margin:16px auto 8px;padding:12px 14px;background:#0f2a44;color:#fff;border-radius:10px;display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .print-dock.show{display:flex}
+  .print-dock p{margin:0;font-size:13px;line-height:1.35;max-width:420px}
+  .print-dock .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .print-dock button{min-width:160px}
+  .print-dock button.primary{background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:600}
+  .print-sticky{position:fixed;left:0;right:0;bottom:0;z-index:50;display:none;gap:10px;justify-content:center;align-items:center;padding:10px 14px;background:rgba(15,42,68,.96);color:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.2)}
+  .print-sticky.show{display:flex;flex-wrap:wrap}
+  .print-sticky span{font-size:13px}
+  .print-sticky button{min-width:150px}
+  .print-sticky button.primary{background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:600}
   @media print{
     @page{size:A4;margin:0}
     body{background:#fff}
-    header.bar,.controls{display:none!important}
+    header.bar,.controls,.print-dock,.print-sticky{display:none!important}
     .sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}
   }
 </style>
@@ -42,7 +53,7 @@
   <div id="need-login" class="msg warn hidden">Log in on the <a href="index.html">app home page</a> first, then come back here.</div>
   <div class="card">
     <h2>Generate today's labels</h2>
-    <p class="muted">Each set reserves new serial numbers for today and records every label in the QR_Labels tab. Use <b>Print</b> (Ctrl/Cmd+P) on a desktop browser, paper A4, scale 100%, margins none.</p>
+    <p class="muted">Each set reserves new serial numbers for today and records every label in the QR_Labels tab. Press <b>Print / Save as PDF</b> (Ctrl+P) on a desktop browser: Destination <b>Save as PDF</b> (or your printer), paper A4, scale 100%, margins none. Show the PDF on a laptop and scan it with the phone, or print it.</p>
     <button id="kit-go" style="width:100%;font-size:16px;margin-bottom:10px">Complete test kit (every scenario)<br><small>Pipes + bundles, Fittings, Agri, and Repack labels for WH001 &mdash; 6 A4 pages</small></button>
     <div class="sets">
       <button data-kind="pipes">Pipes + bundles<br><small>P1 (60 pipes) + B1 (10 bundles)</small></button>
@@ -63,13 +74,14 @@
     <button id="r-go">Generate repack labels</button>
     <div id="msg"></div>
     <div class="row" style="margin-top:10px">
-      <button class="sec" id="print" disabled>Print</button>
+      <button class="sec" id="print" disabled>Print / Save as PDF</button>
       <button class="sec" id="reshow" disabled>Show last set again</button>
     </div>
   </div>
   <div class="card">
     <h2>Which label tests which scenario</h2>
     <p class="muted">Use the <b>Complete test kit</b>. You can test on screen: show the page on a laptop and scan with the phone. Log in as the user/location shown.</p>
+    <ol style="font-size:13px;margin:6px 0 10px 18px;padding:0"><li>Login <b>USR001 / MAC-1-01</b> &rarr; Primary Pack: scan 6 pipes (row 1), its QR-24, its QR-15 &rarr; Close.</li><li>Lookup: scan the QR-24 &mdash; see the history.</li><li>Login <b>USR001 / WIP01</b> &rarr; Transfer to WH001. Then login at <b>WH001</b> &rarr; Receive Transfer.</li><li>Login <b>USR003 / WH001</b> &rarr; Sales to a customer, then Returns.</li><li>Unpack that bundle, then Repack with an <b>R1</b> label + the 6 loose pipes.</li><li>Login <b>USR004 / WH002</b> &rarr; Location Correction. Dashboard shows the totals.</li></ol>
     <table class="grid2" style="width:100%;font-size:13px;border-collapse:collapse">
       <tr><th align="left">Scenario</th><th align="left">Log in as</th><th align="left">Scan this</th></tr>
       <tr><td>Primary Pack &ndash; pipe bundle</td><td>USR001 at MAC-1-01</td><td>Page 1: the 6 pipes of one row (bundles 1&ndash;4 are machine 01), then that row's QR-24, then its QR-15 (Page 2)</td></tr>
@@ -87,7 +99,18 @@
     </table>
   </div>
 </div>
+<div id="print-dock" class="print-dock" aria-live="polite">
+  <p><b>Label sheets ready below.</b> Download them as PDF, then open the PDF on a laptop and scan with the phone.</p>
+  <div class="actions">
+    <button type="button" class="primary" id="print-dock-btn">Print / Save as PDF</button>
+    <button type="button" class="sec" id="print-top-btn">Back to top</button>
+  </div>
+</div>
 <div id="sheets"></div>
+<div id="print-sticky" class="print-sticky">
+  <span id="print-sticky-msg">Sheets ready</span>
+  <button type="button" class="primary" id="print-sticky-btn">Print / Save as PDF</button>
+</div>
 
 <script>
 (function () {
@@ -129,10 +152,28 @@
     }
     return html;
   }
+  function setPrintReady(on, pageCount) {
+    $('print').disabled = !on;
+    var dock = $('print-dock'), sticky = $('print-sticky');
+    if (on) {
+      dock.classList.add('show');
+      sticky.classList.add('show');
+      $('print-sticky-msg').textContent = (pageCount || 1) + ' A4 page(s) ready — Save as PDF (A4, 100%, margins none)';
+    } else {
+      dock.classList.remove('show');
+      sticky.classList.remove('show');
+    }
+  }
+  function doPrint() {
+    var n = document.querySelectorAll('#sheets .sheet').length;
+    if (!n) { alert('Generate labels first, then print.'); return; }
+    window.print();
+  }
   function render(sets) {
     if (!Array.isArray(sets)) sets = [sets];
     $('sheets').innerHTML = sets.map(renderOne).join('');
-    $('print').disabled = false;
+    setPrintReady(true, document.querySelectorAll('#sheets .sheet').length);
+    $('print-dock').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function pairSheet(title, set, rows, qrMm) {
@@ -206,7 +247,7 @@
     var steps = [
       { kind: 'pipes' }, { kind: 'fittings' }, { kind: 'agri' },
       { kind: 'repack', at: 'WH001', sku: 'SKU0001', rows: 5, qty: 6 },
-      { kind: 'repack', at: 'WH001', sku: 'SKU0021', rows: 5, qty: 25 }
+      { kind: 'repack', at: 'WH001', sku: 'SKU0021', rows: 5, qty: 50 }
     ];
     var sets = [], all = document.querySelectorAll('[data-kind],#r-go,#kit-go');
     all.forEach(function (x) { x.disabled = true; });
@@ -215,7 +256,7 @@
         all.forEach(function (x) { x.disabled = false; });
         try { localStorage.setItem(LAST, JSON.stringify(sets)); } catch (e) {}
         $('reshow').disabled = false;
-        $('msg').innerHTML = '<div class="msg ok">Test kit ready: ' + sets.length + ' sets. Check the preview, then Print (A4, 100%, no margins).</div>';
+        $('msg').innerHTML = '<div class="msg ok">Test kit ready: 60 pipe QRs (24 digits), 10 bundle QR-24 + 10 QR-15, 5 fittings boxes, 3 agri pipes, 10 repack labels (WH001). Check the preview, then Print / Save as PDF (A4, 100%, no margins).</div>';
         return render(sets);
       }
       $('msg').innerHTML = '<div class="msg info">Reserving serial numbers (' + (i + 1) + ' of ' + steps.length + ')…</div>';
@@ -228,7 +269,10 @@
       });
     })(0);
   };
-  $('print').onclick = function () { window.print(); };
+  $('print').onclick = doPrint;
+  $('print-dock-btn').onclick = doPrint;
+  $('print-sticky-btn').onclick = doPrint;
+  $('print-top-btn').onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('reshow').onclick = function () {
     try { var r = JSON.parse(localStorage.getItem(LAST)); if (r) { render(r); $('msg').innerHTML = '<div class="msg info">Showing ' + (Array.isArray(r) ? 'the last test kit' : 'batch ' + esc(r.batch)) + ' again (no new serials reserved).</div>'; } } catch (e) {}
   };
